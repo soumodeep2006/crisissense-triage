@@ -1,20 +1,47 @@
 # CrisisSense: AI Emergency Triage Command Center
 
-**CrisisSense** is a multi-agent AI emergency triage decision-support prototype designed to help disaster response operators process noisy, multilingual citizen distress reports (mixed **English**, **Banglish / Bengali**, and **Hindi / Hinglish** with typos and emojis) into verified, prioritized triage cards and a human-gated incident map.
+- **Live Demo URL:** https://crisissense-triage.vercel.app
+- **Chosen Vertical:** **CrisisSense (AI Emergency Triage & Disaster Response)**
 
-> **Prototype Disclaimer:** Decision-support prototype only — not a real emergency service. Do not rely on this tool for live emergency dispatch. All suggested teams and relief resources are advisory recommendations requiring explicit human operator review and confirmation.
+> **Prototype Disclaimer:** Decision-support prototype only — not a real emergency service. Do not rely on this tool for live emergency dispatch. All suggested teams and relief resources are strictly advisory recommendations requiring explicit human operator review and confirmation.
+
+**CrisisSense** is a multi-agent AI emergency triage command console designed for West Bengal State Emergency Operations Center (SEOC-WB) workflows. It converts noisy, code-mixed citizen distress messages (**English**, **Banglish / Bengali**, and **Hindi / Hinglish** with typos and emojis) into verified, prioritized triage cards, an inspectable 5-agent audit trace, and a human-gated tactical incident map.
 
 ---
 
-## Problem Overview
+## Approach & 5-Agent Logic (`Extractor -> Prioritizer -> Deduper -> Planner -> Auditor`)
 
-During cyclones, urban flooding, and infrastructure failures (e.g., across Haldia, Kolkata, and Medinipur), emergency control rooms receive high-volume citizen messages containing:
-- Code-mixed regional languages (Banglish, Hinglish, Hindi, English), typos, and emojis
-- Sensitive personal identifiable information (PII) such as phone numbers and email addresses
-- Duplicate reports for the same incident alongside ambiguous reports missing a location
-- Prank messages, test alerts, or untrusted text susceptible to HTML/XSS and prompt injection
+Every incoming message passes through a deterministic sanitization barrier (`src/lib/sanitizer.ts`) and then executes a sequential, structured-JSON 5-agent pipeline (`src/agents/orchestrator.ts`) running at `temperature: 0.1` with strict OpenAPI schemas:
 
-CrisisSense structures this chaos through a deterministic sanitization layer, a strict 5-agent Gemini structured-JSON pipeline (`temperature: 0.1`), a rule-based offline fallback, and a human-in-the-loop Control Room UI.
+1. **Extractor (`extractor-v1.0`, `src/agents/extractor.ts`)**: Extracts strictly explicit facts (`language`, `location`, `people_count`, `injuries`, `resources_needed`, `confidence`, `extraction_reason`). Any missing or ambiguous field is returned as `null` (`"Unknown"` in the UI)—never guessed.
+2. **Prioritizer (`prioritizer-v1.0`, `src/agents/prioritizer.ts`)**: Assigns severity (`"Critical" | "High" | "Medium" | "Low"`) with a fact-grounded `priority_reason`.
+3. **Deduper (`deduper-v1.0`, `src/agents/deduper.ts`)**: Consolidates duplicate reports describing the same physical incident and increments `report_count`. Enforced in code: if `location` is `null` or whitespace, duplicate merging is unconditionally blocked.
+4. **Planner (`planner-v1.0`, `src/agents/planner.ts`)**: Orders `suggested_resources` by life-saving urgency with explicit non-dispatch advisory framing.
+5. **Auditor (`auditor-v1.0`, `src/agents/auditor.ts`)**: Cross-checks extracted fields against `<citizen_input>` and enforces `needs_human_verification: true` whenever `location === null`, `confidence < 0.75`, or prank/contradiction/prompt-injection signals are present.
+
+---
+
+## How the Solution Works
+
+1. **Multilingual Distress Intake & Stream Simulation**: Operators can submit single reports, paste newline-separated bulk messages, dictate via Web Speech API (`en-IN`, `bn-IN`, `hi-IN`), populate quick Banglish/Hindi/English samples, or click **Simulate Night (12)** to replay a realistic 12-message West Bengal flood/fire/cyclone stream. The entire UI switches live across **EN / বাংলা / हिन्दी** (`src/lib/i18n.ts`).
+2. **Tactical Triage Queue & 5-Agent Trace (`src/components/PriorityQueue.tsx`)**: Cards sort by severity (`Critical` first), display a visual confidence bar, PII masking status, and an expandable **Inspect 5-Agent Trace (v1.0)** drawer showing each agent's prompt version and reasoning. Operators can **Approve Suggestion** (advisory-only), **Confirm**, **Edit**, or **Reject** cards.
+3. **Human-in-the-Loop Tactical Map (`src/components/VerifiedMap.tsx`, `VerifiedMapCanvas.tsx`)**: Uses free OpenStreetMap tiles styled with a dark radar CSS filter and custom glowing markers (`#EF4444` pulsing red for Critical, `#F97316` amber for High, `#3B82F6` blue for Medium/Low). **Safety gate:** pins are plotted **only** when a card has both an explicit operator confirmation (`operator_status === "confirmed"`) and a valid resolved West Bengal coordinate.
+4. **Confirmed-Only SITREP Export (`src/app/page.tsx`)**: **Export SITREP** copies to clipboard and downloads a formatted Situation Report containing only operator-confirmed incidents.
+5. **Deterministic Offline Fallback (`src/lib/fallback.ts`)**: If `GEMINI_API_KEY` is missing or the Gemini API rate-limits/fails, `/api/triage` automatically executes deterministic multilingual keyword/regex triage with prompt-injection neutralization and identical zero-hallucination and deduper rules.
+6. **Trust & Ground-Truth Evaluation Panel (`src/components/TrustPanel.tsx`)**: Evaluates the live pipeline against 10 labelled multilingual & adversarial test cases (`src/lib/mockStream.ts`), reporting **Pipeline Accuracy %** and **Hallucination Rate %** in real time.
+
+---
+
+## Explicit Assumptions & Safety Guardrails
+
+- **Decision-Support Prototype Only**: CrisisSense never auto-dispatches emergency units, never calls external dispatch APIs, and labels all resource recommendations as advisory-only requiring human sign-off.
+- **Zero-Hallucination Policy**: Missing locations, vague headcounts (`"many people"`), and unstated injuries must remain `null` (`"Unknown"`). No coordinate interpolation or guessing is performed for unlocated reports.
+- **PII Masking & XSS / Prompt-Injection Sanitization (`src/lib/sanitizer.ts`, `src/lib/fallback.ts`)**:
+  - Strips `<script>`, `<style>`, comments, and nested/broken HTML tags iteratively before processing.
+  - Masks Indian `+91` / 10-digit mobile numbers as `[PHONE_MASKED]` and email addresses as `[EMAIL_MASKED]`.
+  - Strips embedded `<citizen_input>` delimiter tags and wraps untrusted text in `<citizen_input>...</citizen_input>` (and neutralizes prompt-injection instruction clauses in deterministic fallback mode).
+- **Safe Deduplication**: Reports with `location: null` are never merged in either Gemini or fallback mode (`tests/pipeline.test.ts`).
+- **Regional Scope Assumption**: Coordinate resolution (`resolveWestBengalCoordinates`) covers curated West Bengal / Haldia / Kolkata / Medinipur landmarks; unrecognized locations remain unplotted until edited and confirmed by an operator.
 
 ---
 
@@ -30,30 +57,16 @@ flowchart TD
     F --> G["3. Deduper (deduper-v1.0)<br/>Merge same incident; block if location is null"]
     G --> H["4. Planner (planner-v1.0)<br/>Prioritized advisory resource suggestions"]
     H --> I["5. Auditor (auditor-v1.0)<br/>Flag null location, conf &lt; 0.75, or pranks"]
-    D -- "No / API Error" --> J["Deterministic Fallback (src/lib/fallback.ts)<br/>Keyword & regex triage with identical safety rules"]
+    D -- "No / API Error" --> J["Deterministic Fallback (src/lib/fallback.ts)<br/>Multilingual rules + injection neutralization"]
     I --> K["Control Room UI (src/app/page.tsx)"]
     J --> K
     K --> L["PriorityQueue<br/>Confirm / Edit / Reject / Approve Suggestion"]
-    L -- "Operator Confirmed + Valid Location" --> M["VerifiedMap (West Bengal / Haldia)<br/>Leaflet pins plotted ONLY after verification"]
-```
-
-```text
-Citizen Input -> Sanitizer (XSS + PII + <citizen_input>)
-                  |
-                  +--> Orchestrator (gemini-2.5-flash, temp 0.1, strict responseSchema)
-                  |      [Extractor] -> [Prioritizer] -> [Deduper] -> [Planner] -> [Auditor]
-                  |
-                  +--> Fallback (src/lib/fallback.ts) on missing key / API error
-                         |
-                         v
-                  Control Room UI (PriorityQueue + VerifiedMap + TrustPanel)
+    L -- "Operator Confirmed + Valid Location" --> M["VerifiedMap (West Bengal / Haldia)<br/>Dark OSM radar pins plotted ONLY after verification"]
 ```
 
 ---
 
 ## Versioned Prompt Design
-
-Every agent inside `src/agents/` exports an explicit `PROMPT_VERSION` attached to every [`TriageCard`](src/agents/types.ts) for auditability and reproducibility:
 
 | Agent | File | Version | Role & Structured Output |
 | :--- | :--- | :--- | :--- |
@@ -65,37 +78,17 @@ Every agent inside `src/agents/` exports an explicit `PROMPT_VERSION` attached t
 
 ---
 
-## Security, Anti-Hallucination & Privacy Guardrails
-
-1. **XSS & Prompt Injection Defense (`src/lib/sanitizer.ts`)**:
-   - `stripHtmlTags` removes `<script>`, `<style>`, HTML comments, and nested/unclosed HTML tags iteratively.
-   - `wrapCitizenInput` strips any embedded `<citizen_input>` / `</citizen_input>` tags and wraps untrusted text inside `<citizen_input>...</citizen_input>` delimiters.
-   - All agent system instructions explicitly treat `<citizen_input>` strictly as untrusted data.
-2. **PII Masking (`src/lib/sanitizer.ts`)**:
-   - Masks `+91` and 10-digit Indian mobile numbers as `[PHONE_MASKED]` and email addresses as `[EMAIL_MASKED]` before LLM processing or UI display.
-3. **Zero-Hallucination Extraction & `temperature: 0.1` (`src/agents/client.ts`, `src/agents/extractor.ts`)**:
-   - Strict OpenAPI-style `responseSchema` with `nullable: true` fields; empty strings and invalid headcounts normalize to `null` in code (`"Unknown"` in the UI).
-4. **Safe Deduplication Guard (`src/agents/deduper.ts`, `src/lib/fallback.ts`)**:
-   - Enforced **in code** before any model call: if `location === null` or empty, duplicate merging is unconditionally blocked (`is_duplicate: false`, `report_count: 1`).
-5. **Human-Gated Map & Advisory Planning (`src/components/VerifiedMap.tsx`, `src/components/PriorityQueue.tsx`)**:
-   - Map pins plot **only** when `operator_status === "confirmed"` **and** `location` resolves to verified coordinates in West Bengal.
-   - Resource buttons are strictly `"Approve Suggestion"` (never auto-dispatch).
-6. **Graceful Deterministic Fallback (`src/lib/fallback.ts`)**:
-   - If `GEMINI_API_KEY` is missing or the Gemini API fails, `/api/triage` seamlessly falls back to deterministic multilingual rules so the command center stays operational.
-
----
-
 ## Tech Stack
 
 - **Framework**: Next.js 16 (App Router), React 19, TypeScript
 - **Styling & Icons**: Tailwind CSS v4, `lucide-react`
-- **AI SDK**: `@google/genai` (`gemini-2.5-flash` with `gemini-3.5-flash-lite` compatibility fallback when retired on new keys)
-- **Mapping**: `leaflet`, `react-leaflet` (client-only dynamic import via `next/dynamic`)
+- **AI SDK**: `@google/genai` (`gemini-2.5-flash` / `gemini-3.5-flash-lite` structured JSON output)
+- **Mapping**: `leaflet`, `react-leaflet` (client-only dynamic import via `next/dynamic`, dark-filtered OpenStreetMap tiles)
 - **Testing**: `vitest`
 
 ---
 
-## Local Setup Instructions
+## Local Setup & Verification
 
 1. **Install dependencies**:
    ```bash
@@ -103,41 +96,20 @@ Every agent inside `src/agents/` exports an explicit `PROMPT_VERSION` attached t
    ```
 
 2. **Configure environment variables**:
-   Copy `.env.example` to `.env.local` and set your Gemini API key:
    ```bash
    cp .env.example .env.local
    ```
-   Edit `.env.local`:
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
-   ```
-   *(If no key is provided, the app automatically runs in deterministic fallback mode.)*
+   Set `GEMINI_API_KEY=your_gemini_api_key_here` in `.env.local` *(optional — without a key, the app runs seamlessly in deterministic fallback mode)*.
 
 3. **Run the development server**:
    ```bash
    npm run dev
    ```
-   Open [http://localhost:3000](http://localhost:3000) in your browser.
+   Open [http://localhost:3000](http://localhost:3000).
 
-   In the Control Room UI, you can:
-   - Submit single or newline-separated bulk reports, or use browser **Voice Input** (Web Speech API)
-   - Click **Simulate Night (12 Reports)** to replay a live West Bengal cyclone/flood stream
-   - Switch UI language between **English / বাংলা / हिन्दी**
-   - Open **Trust & Eval Panel** to evaluate Accuracy % and Hallucination Rate % on the 10-case ground-truth dataset
-
----
-
-## Test Execution & Build Verification
-
-Run the automated unit test suite (sanitization, zero-hallucination, deduper safety rule, and fallback triage):
-
-```bash
-npm test
-```
-
-Run ESLint and production build checks:
-
-```bash
-npm run lint
-npm run build
-```
+4. **Run tests, lint, and production build**:
+   ```bash
+   npm test
+   npm run lint
+   npm run build
+   ```
