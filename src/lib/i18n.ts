@@ -8,6 +8,22 @@ export interface UiDictionary {
   simulatingProgress: string;
   stopSimulationBtn: string;
   clearQueueBtn: string;
+  exportSitrepBtn: string;
+  sitrepCopiedToast: string;
+  sitrepEmptyToast: string;
+  confirmedMappedToast: string;
+  confirmedUnmappedToast: string;
+  quickSamplesLabel: string;
+  inspectTraceBtn: string;
+  hideTraceBtn: string;
+  tracePipelineTitle: string;
+  traceStageExtractor: string;
+  traceStagePrioritizer: string;
+  traceStageDeduper: string;
+  traceStagePlanner: string;
+  traceStageAuditor: string;
+  tracePiiMaskedNote: string;
+  tracePiiCleanNote: string;
   intakeTitle: string;
   intakeSubtitle: string;
   singleMode: string;
@@ -80,10 +96,26 @@ export const UI_TRANSLATIONS: Record<UiLanguage, UiDictionary> = {
     appSubtitle:
       "Multi-agent decision-support intake for West Bengal disaster response (English / বাংলা / हिन्दी)",
     trustPanelBtn: "Trust & Eval Panel",
-    simulateNightBtn: "Simulate Night (12 Reports)",
+    simulateNightBtn: "Simulate Night (12)",
     simulatingProgress: "Simulating Night Stream",
     stopSimulationBtn: "Stop Simulation",
     clearQueueBtn: "Clear Queue",
+    exportSitrepBtn: "Export SITREP",
+    sitrepCopiedToast: "SITREP copied to clipboard & downloaded for confirmed incidents.",
+    sitrepEmptyToast: "Confirm at least one incident before exporting a SITREP.",
+    confirmedMappedToast: "Incident confirmed & glowing pin plotted on tactical map.",
+    confirmedUnmappedToast: "Incident confirmed (no resolved WB coordinates for map pin).",
+    quickSamplesLabel: "Quick Intake Samples",
+    inspectTraceBtn: "Inspect 5-Agent Trace",
+    hideTraceBtn: "Hide 5-Agent Trace",
+    tracePipelineTitle: "5-Agent Decision & Safety Trace",
+    traceStageExtractor: "1. Extractor",
+    traceStagePrioritizer: "2. Prioritizer",
+    traceStageDeduper: "3. Deduper",
+    traceStagePlanner: "4. Planner",
+    traceStageAuditor: "5. Auditor",
+    tracePiiMaskedNote: "PII sanitized & masked before LLM ingestion",
+    tracePiiCleanNote: "HTML/delimiter sanitized; no phone/email PII detected",
     intakeTitle: "Citizen Distress Intake",
     intakeSubtitle:
       "Submit single reports, paste newline-separated bulk messages, or dictate via microphone.",
@@ -165,6 +197,22 @@ export const UI_TRANSLATIONS: Record<UiLanguage, UiDictionary> = {
     simulatingProgress: "নাইট স্ট্রিম চলছে",
     stopSimulationBtn: "সিমুলেশন থামান",
     clearQueueBtn: "তালিকা মুছুন",
+    exportSitrepBtn: "SITREP রপ্তানি",
+    sitrepCopiedToast: "নিশ্চিতকৃত ঘটনার SITREP ক্লিপবোর্ডে কপি ও ডাউনলোড হয়েছে।",
+    sitrepEmptyToast: "SITREP রপ্তানি করতে অন্তত একটি ঘটনা নিশ্চিত করুন।",
+    confirmedMappedToast: "ঘটনা নিশ্চিত হয়েছে এবং ম্যাপে পিন যুক্ত হয়েছে।",
+    confirmedUnmappedToast: "ঘটনা নিশ্চিত হয়েছে (ম্যাপ পিনের জন্য বৈধ অবস্থান নেই)।",
+    quickSamplesLabel: "দ্রুত নমুনা বার্তা",
+    inspectTraceBtn: "৫-এজেন্ট ট্রেস দেখুন",
+    hideTraceBtn: "৫-এজেন্ট ট্রেস লুকান",
+    tracePipelineTitle: "৫-এজেন্ট সিদ্ধান্ত ও সুরক্ষা ট্রেস",
+    traceStageExtractor: "১. এক্সট্র্যাক্টর",
+    traceStagePrioritizer: "২. প্রায়োরিটাইজার",
+    traceStageDeduper: "৩. ডিডিউপার",
+    traceStagePlanner: "৪. প্ল্যানার",
+    traceStageAuditor: "৫. অডিটর",
+    tracePiiMaskedNote: "LLM বিশ্লেষণের আগে ব্যক্তিগত তথ্য (PII) মাস্ক করা হয়েছে",
+    tracePiiCleanNote: "HTML ও ডেলিমিটার নিরাপদ; কোনো ফোন/ইমেল PII নেই",
     intakeTitle: "নাগরিক জরুরি বার্তা গ্রহণ",
     intakeSubtitle:
       "একটি বার্তা লিখুন, নতুন লাইনে একাধিক বার্তা দিন, অথবা মাইক্রোফোনে বলুন।",
@@ -246,6 +294,22 @@ export const UI_TRANSLATIONS: Record<UiLanguage, UiDictionary> = {
     simulatingProgress: "नाइट स्ट्रीम जारी है",
     stopSimulationBtn: "सिमुलेशन रोकें",
     clearQueueBtn: "सूची साफ़ करें",
+    exportSitrepBtn: "SITREP निर्यात",
+    sitrepCopiedToast: "पुष्ट घटनाओं की SITREP क्लिपबोर्ड पर कॉपी और डाउनलोड की गई।",
+    sitrepEmptyToast: "SITREP निर्यात करने से पहले कम से कम एक घटना की पुष्टि करें।",
+    confirmedMappedToast: "घटना पुष्ट हुई और मानचित्र पर पिन जोड़ा गया।",
+    confirmedUnmappedToast: "घटना पुष्ट हुई (मानचित्र पिन के लिए वैध स्थान उपलब्ध नहीं)।",
+    quickSamplesLabel: "त्वरित नमूना संदेश",
+    inspectTraceBtn: "5-एजेंट ट्रेस देखें",
+    hideTraceBtn: "5-एजेंट ट्रेस छिपाएं",
+    tracePipelineTitle: "5-एजेंट निर्णय और सुरक्षा ट्रेस",
+    traceStageExtractor: "1. एक्सट्रैक्टर",
+    traceStagePrioritizer: "2. प्रायोरिटाइज़र",
+    traceStageDeduper: "3. डिड्यूपर",
+    traceStagePlanner: "4. प्लानर",
+    traceStageAuditor: "5. ऑडिटर",
+    tracePiiMaskedNote: "LLM से पहले PII मास्क और सैनिटाइज़ किया गया",
+    tracePiiCleanNote: "HTML/डिलीमीटर सुरक्षित; कोई फ़ोन/ईमेल PII नहीं",
     intakeTitle: "नागरिक आपातकालीन संदेश इनपुट",
     intakeSubtitle:
       "एक संदेश भेजें, नई लाइन में कई संदेश पेस्ट करें, या माइक्रोफ़ोन से बोलें।",

@@ -168,14 +168,17 @@ export default function TrustPanel({ isOpen, onClose, t }: TrustPanelProps) {
       role="dialog"
       aria-modal="true"
       aria-label={t.trustTitle}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#060A12]/85 p-4 backdrop-blur-md"
     >
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
+      <div className="command-panel flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl shadow-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-slate-800 px-5 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-800/80 px-5 py-4">
           <div>
-            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-100">
-              <ShieldCheck className="h-5 w-5 text-emerald-400" aria-hidden="true" />
+            <h2 className="flex items-center gap-2 text-base font-bold tracking-wide text-slate-100">
+              <ShieldCheck
+                className="h-5 w-5 text-emerald-400"
+                aria-hidden="true"
+              />
               {t.trustTitle}
             </h2>
             <p className="mt-1 text-xs text-slate-400">{t.trustSubtitle}</p>
@@ -184,25 +187,29 @@ export default function TrustPanel({ isOpen, onClose, t }: TrustPanelProps) {
             type="button"
             onClick={onClose}
             aria-label={t.trustClose}
-            className="rounded-lg border border-slate-700 bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700"
+            className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Metrics Bar */}
-        <div className="grid grid-cols-1 gap-3 border-b border-slate-800 bg-slate-950/60 p-4 sm:grid-cols-4">
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-3">
-            <div className="text-xs text-slate-400">{t.trustAccuracy}</div>
-            <div className="mt-1 text-2xl font-extrabold text-emerald-400">
+        <div className="grid grid-cols-1 gap-3 border-b border-slate-800/80 bg-[#060A12]/70 p-4 sm:grid-cols-4">
+          <div className="rounded-lg border border-slate-800 bg-[#0D1320] p-3">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+              {t.trustAccuracy}
+            </div>
+            <div className="mt-1 font-mono text-2xl font-extrabold text-emerald-400 tabular-nums">
               {totalEvaluated > 0 ? `${accuracyPct}%` : "—"}
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-3">
-            <div className="text-xs text-slate-400">{t.trustHallucinationRate}</div>
+          <div className="rounded-lg border border-slate-800 bg-[#0D1320] p-3">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+              {t.trustHallucinationRate}
+            </div>
             <div
-              className={`mt-1 text-2xl font-extrabold ${
+              className={`mt-1 font-mono text-2xl font-extrabold tabular-nums ${
                 hallucinationPct === 0 ? "text-emerald-400" : "text-rose-400"
               }`}
             >
@@ -210,9 +217,11 @@ export default function TrustPanel({ isOpen, onClose, t }: TrustPanelProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-3">
-            <div className="text-xs text-slate-400">{t.trustCasesEvaluated}</div>
-            <div className="mt-1 text-2xl font-extrabold text-sky-400">
+          <div className="rounded-lg border border-slate-800 bg-[#0D1320] p-3">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+              {t.trustCasesEvaluated}
+            </div>
+            <div className="mt-1 font-mono text-2xl font-extrabold text-sky-400 tabular-nums">
               {totalEvaluated} / {TRUST_GROUND_TRUTH_DATASET.length}
             </div>
           </div>
@@ -222,12 +231,16 @@ export default function TrustPanel({ isOpen, onClose, t }: TrustPanelProps) {
               type="button"
               disabled={running}
               onClick={runEvaluation}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-3 text-xs font-bold text-slate-950 transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-500 px-4 py-3 font-mono text-xs font-bold text-slate-950 shadow-[0_0_16px_rgba(14,165,233,0.3)] transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {running ? (
                 <>
-                  <Activity className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  {t.trustRunningEval} ({progress}/{TRUST_GROUND_TRUTH_DATASET.length})
+                  <Activity
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                  {t.trustRunningEval} ({progress}/
+                  {TRUST_GROUND_TRUTH_DATASET.length})
                 </>
               ) : (
                 <>
@@ -240,9 +253,9 @@ export default function TrustPanel({ isOpen, onClose, t }: TrustPanelProps) {
         </div>
 
         {/* Results List */}
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="tactical-scroll flex-1 overflow-y-auto p-4">
           {errorMsg && (
-            <div className="mb-3 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs text-rose-200">
+            <div className="mb-3 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-2 font-mono text-xs text-rose-200">
               {errorMsg}
             </div>
           )}
@@ -253,16 +266,16 @@ export default function TrustPanel({ isOpen, onClose, t }: TrustPanelProps) {
               return (
                 <div
                   key={gt.id}
-                  className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs"
+                  className="rounded-lg border border-slate-800/90 bg-[#060A12]/80 p-3 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-slate-200">
+                    <span className="font-mono font-bold text-slate-200">
                       {gt.id.toUpperCase()} — {gt.label}
                     </span>
 
                     <div className="flex items-center gap-2">
                       {res?.hallucinated && (
-                        <span className="rounded bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                        <span className="rounded border border-rose-500/40 bg-rose-600/80 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                           {t.trustHallucinatedTag}:{" "}
                           {res.hallucinatedFields.join(", ")}
                         </span>
@@ -270,16 +283,19 @@ export default function TrustPanel({ isOpen, onClose, t }: TrustPanelProps) {
 
                       {res && (
                         <span
-                          className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold ${
+                          className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] font-bold ${
                             res.accurate
-                              ? "bg-emerald-500/20 text-emerald-300"
-                              : "bg-amber-500/20 text-amber-300"
+                              ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
+                              : "border-amber-500/35 bg-amber-500/15 text-amber-300"
                           }`}
                         >
                           {res.accurate ? (
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <CheckCircle2
+                              className="h-3 w-3"
+                              aria-hidden="true"
+                            />
                           ) : (
-                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            <XCircle className="h-3 w-3" aria-hidden="true" />
                           )}
                           {res.accurate ? t.trustPass : t.trustMiss}
                         </span>
@@ -289,7 +305,7 @@ export default function TrustPanel({ isOpen, onClose, t }: TrustPanelProps) {
 
                   <p className="mt-1 text-slate-400">{gt.message}</p>
 
-                  <div className="mt-2 grid grid-cols-1 gap-2 border-t border-slate-800/80 pt-2 sm:grid-cols-2">
+                  <div className="mt-2 grid grid-cols-1 gap-2 border-t border-slate-800/80 pt-2 font-mono text-[11px] sm:grid-cols-2">
                     <div className="text-slate-300">
                       <span className="font-semibold text-slate-400">
                         {t.trustExpected}:{" "}
@@ -308,9 +324,11 @@ export default function TrustPanel({ isOpen, onClose, t }: TrustPanelProps) {
                         Loc: <code>{res.card.location ?? "null"}</code> | People:{" "}
                         <code>{res.card.people_count ?? "null"}</code> |{" "}
                         {res.card.priority} | Verify:{" "}
-                        <code>{String(res.card.needs_human_verification)}</code>
+                        <code>
+                          {String(res.card.needs_human_verification)}
+                        </code>
                         {res.mismatchDetails.length > 0 && (
-                          <div className="mt-1 text-[11px] text-amber-300">
+                          <div className="mt-1 text-[10px] text-amber-300">
                             {res.mismatchDetails.join("; ")}
                           </div>
                         )}

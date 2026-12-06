@@ -1,7 +1,9 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import { CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
+import L from "leaflet";
+import { useEffect, useMemo, useRef } from "react";
+import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import type { PriorityLevel } from "@/agents/types";
 import type { ControlRoomCard } from "./types";
 
@@ -17,64 +19,151 @@ interface VerifiedMapCanvasProps {
   pins: MappedPin[];
 }
 
-const PRIORITY_COLOR: Record<PriorityLevel, string> = {
-  Critical: "#dc2626",
-  High: "#f97316",
-  Medium: "#f59e0b",
-  Low: "#38bdf8",
+interface PriorityMarkerStyle {
+  hex: string;
+  glow: string;
+  pulse: boolean;
+  badgeClass: string;
+}
+
+const PRIORITY_MARKER_STYLE: Record<PriorityLevel, PriorityMarkerStyle> = {
+  Critical: {
+    hex: "#EF4444",
+    glow: "0 0 14px rgba(239, 68, 68, 0.95), 0 0 28px rgba(239, 68, 68, 0.5)",
+    pulse: true,
+    badgeClass: "border-red-500/40 bg-red-500/20 text-red-300",
+  },
+  High: {
+    hex: "#F97316",
+    glow: "0 0 12px rgba(249, 115, 22, 0.9), 0 0 22px rgba(249, 115, 22, 0.4)",
+    pulse: true,
+    badgeClass: "border-orange-500/40 bg-orange-500/20 text-orange-300",
+  },
+  Medium: {
+    hex: "#3B82F6",
+    glow: "0 0 12px rgba(59, 130, 246, 0.85), 0 0 20px rgba(59, 130, 246, 0.35)",
+    pulse: false,
+    badgeClass: "border-blue-500/40 bg-blue-500/20 text-blue-300",
+  },
+  Low: {
+    hex: "#3B82F6",
+    glow: "0 0 10px rgba(59, 130, 246, 0.75)",
+    pulse: false,
+    badgeClass: "border-blue-500/35 bg-blue-500/15 text-blue-200",
+  },
 };
+
+function createRadarDivIcon(priority: PriorityLevel): L.DivIcon {
+  const style = PRIORITY_MARKER_STYLE[priority];
+  const pulseLayer = style.pulse
+    ? `<span class="radar-pulse" style="background-color:${style.hex}55;"></span>`
+    : `<span style="position:absolute;inset:3px;border-radius:9999px;background-color:${style.hex}33;"></span>`;
+
+  return L.divIcon({
+    className: "radar-marker-wrapper",
+    html: `
+      <div class="radar-marker" aria-hidden="true">
+        ${pulseLayer}
+        <span class="radar-core" style="background-color:${style.hex};box-shadow:${style.glow};"></span>
+      </div>
+    `,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    popupAnchor: [0, -14],
+  });
+}
+
+function TacticalMapController({ pins }: { pins: MappedPin[] }) {
+  const map = useMap();
+  const prevCountRef = useRef(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 120);
+
+    const handleResize = () => map.invalidateSize();
+    window.addEventListener("resize", handleResize);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [map]);
+
+  useEffect(() => {
+    if (pins.length > prevCountRef.current && pins.length > 0) {
+      const latest = pins[pins.length - 1];
+      map.flyTo([latest.lat, latest.lng], Math.max(map.getZoom(), 10), {
+        duration: 0.75,
+      });
+    }
+    prevCountRef.current = pins.length;
+  }, [map, pins]);
+
+  return null;
+}
 
 export default function VerifiedMapCanvas({
   center,
   pins,
 }: VerifiedMapCanvasProps) {
+  const iconsByPriority = useMemo(
+    () => ({
+      Critical: createRadarDivIcon("Critical"),
+      High: createRadarDivIcon("High"),
+      Medium: createRadarDivIcon("Medium"),
+      Low: createRadarDivIcon("Low"),
+    }),
+    []
+  );
+
   return (
     <MapContainer
       center={center}
       zoom={9}
       scrollWheelZoom={true}
-      className="h-[360px] w-full rounded-lg border border-slate-800 z-0"
+      className="z-0 h-full min-h-[380px] w-full rounded-lg border border-slate-800/80"
     >
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+        subdomains="abcd"
+        maxZoom={19}
       />
 
+      <TacticalMapController pins={pins} />
+
       {pins.map(({ card, lat, lng, matchedPlace }) => {
-        const color = PRIORITY_COLOR[card.priority];
+        const markerStyle = PRIORITY_MARKER_STYLE[card.priority];
         return (
-          <CircleMarker
+          <Marker
             key={card.id}
-            center={[lat, lng]}
-            radius={card.priority === "Critical" ? 11 : 9}
-            pathOptions={{
-              color: "#ffffff",
-              weight: 2,
-              fillColor: color,
-              fillOpacity: 0.9,
-            }}
+            position={[lat, lng]}
+            icon={iconsByPriority[card.priority]}
           >
             <Popup>
-              <div className="min-w-[200px] text-xs text-slate-900">
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="font-bold uppercase text-red-700">
+              <div className="min-w-[230px] text-xs text-slate-200">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span
+                    className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${markerStyle.badgeClass}`}
+                  >
                     {card.priority}
                   </span>
-                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                    Verified ({matchedPlace})
+                  <span className="rounded border border-emerald-500/35 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                    VERIFIED • {matchedPlace}
                   </span>
                 </div>
-                <p className="font-semibold text-slate-900">
-                  {card.location}
+                <p className="font-semibold text-white">{card.location}</p>
+                <p className="mt-1 leading-relaxed text-slate-300">
+                  {card.sanitized_message}
                 </p>
-                <p className="mt-1 text-slate-700">{card.sanitized_message}</p>
-                <div className="mt-1.5 text-[11px] text-slate-600">
-                  People: {card.people_count ?? "Unknown"} | Reports:{" "}
-                  {card.report_count}
+                <div className="mt-2 flex items-center justify-between border-t border-slate-800 pt-1.5 font-mono text-[10px] text-slate-400">
+                  <span>HEADCOUNT: {card.people_count ?? "UNKNOWN"}</span>
+                  <span>REPORTS: ×{card.report_count}</span>
                 </div>
               </div>
             </Popup>
-          </CircleMarker>
+          </Marker>
         );
       })}
     </MapContainer>

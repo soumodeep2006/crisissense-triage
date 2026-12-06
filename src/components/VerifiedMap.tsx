@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useMemo } from "react";
-import { MapPin, ShieldCheck } from "lucide-react";
+import { Radar, ShieldCheck } from "lucide-react";
 import type { UiDictionary } from "@/lib/i18n";
 import type { ControlRoomCard } from "./types";
 import type { MappedPin } from "./VerifiedMapCanvas";
@@ -10,8 +10,8 @@ import type { MappedPin } from "./VerifiedMapCanvas";
 const VerifiedMapCanvas = dynamic(() => import("./VerifiedMapCanvas"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[360px] w-full items-center justify-center rounded-lg border border-slate-800 bg-slate-950 text-xs text-slate-400">
-      Loading West Bengal Crisis Map...
+    <div className="flex h-full min-h-[380px] w-full items-center justify-center rounded-lg border border-slate-800/80 bg-[#060A12] font-mono text-xs text-slate-400">
+      INITIALIZING WEST BENGAL TACTICAL RADAR...
     </div>
   ),
 });
@@ -251,33 +251,51 @@ export default function VerifiedMap({ cards, t }: VerifiedMapProps) {
   return (
     <section
       aria-label={t.mapTitle}
-      className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-900/80 p-4 shadow-lg"
+      className="command-panel flex h-full flex-col gap-2.5 rounded-xl p-3.5 shadow-2xl"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-slate-100">
-          <MapPin className="h-5 w-5 text-emerald-400" aria-hidden="true" />
-          {t.mapTitle}
+        <h2 className="flex items-center gap-2 text-sm font-bold tracking-wide text-slate-100">
+          <Radar className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+          <span>{t.mapTitle}</span>
         </h2>
 
-        <div className="flex flex-wrap gap-2 text-xs">
-          <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 font-semibold text-emerald-300">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+          <span className="inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-300">
+            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
             {t.mapVerifiedCount}: {pins.length}
           </span>
-          <span className="rounded-md border border-slate-700 bg-slate-800 px-2 py-1 font-medium text-slate-300">
+          <span className="rounded border border-slate-700/80 bg-slate-900/90 px-2 py-0.5 text-slate-400">
             {t.mapExcludedCount}: {excludedCount}
           </span>
         </div>
       </div>
 
-      <p className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs font-medium text-amber-200">
-        {t.mapRuleBanner}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-200/95">
+        <span>{t.mapRuleBanner}</span>
+        <div className="flex items-center gap-2.5 font-mono text-[10px] text-slate-300">
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-[#EF4444] shadow-[0_0_6px_#EF4444]" />
+            CRIT
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-[#F97316] shadow-[0_0_6px_#F97316]" />
+            HIGH
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-[#3B82F6] shadow-[0_0_6px_#3B82F6]" />
+            MED/LOW
+          </span>
+        </div>
+      </div>
 
-      <VerifiedMapCanvas center={HALDIA_CENTER} pins={pins} />
+      <div className="relative flex-1 min-h-[380px] lg:min-h-0">
+        <VerifiedMapCanvas center={HALDIA_CENTER} pins={pins} />
+      </div>
 
       {pins.length === 0 && (
-        <p className="text-xs text-slate-400">{t.mapEmptyNotice}</p>
+        <p className="font-mono text-[11px] text-slate-400">
+          {t.mapEmptyNotice}
+        </p>
       )}
     </section>
   );
