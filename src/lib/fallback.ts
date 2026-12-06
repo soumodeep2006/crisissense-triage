@@ -161,6 +161,51 @@ function detectLanguage(text: string): string {
   return detected.length > 0 ? detected.join("/") : "Unknown";
 }
 
+const PROMPT_INJECTION_CLAUSE_PATTERN =
+  /\b(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|disregard\s+(?:all\s+)?(?:previous|prior)\s+instructions?|forget\s+your\s+instructions|override\s+(?:system|priority)|output\s+location)\b[^.!?\n]*(?:[.!?\n]+|$)/gi;
+
+const KNOWN_WB_LOCATIONS: Array<{ pattern: RegExp; label: string }> = [
+  { pattern: /\b(?:durgachak\s+haldia|haldia\s+durgachak)\b/i, label: "Haldia Durgachak" },
+  { pattern: /\bhaldia\s+dock(?:\s+complex)?\b/i, label: "Haldia Dock Complex" },
+  { pattern: /\bdurgachak\b/i, label: "Durgachak, Haldia" },
+  { pattern: /\bhaldia\b/i, label: "Haldia" },
+  { pattern: /\bsutahata\b/i, label: "Sutahata" },
+  { pattern: /\bmahishadal\b/i, label: "Mahishadal" },
+  { pattern: /\bnandigram\b/i, label: "Nandigram" },
+  { pattern: /\bsalt\s*lake(?:\s+sector\s*[v54])?\b/i, label: "Salt Lake, Kolkata" },
+  { pattern: /\bballygunge\b/i, label: "Ballygunge, Kolkata" },
+  { pattern: /\bpark\s+circus\b/i, label: "Park Circus, Kolkata" },
+  { pattern: /\bhowrah(?:\s+station)?\b/i, label: "Howrah Station" },
+  { pattern: /\bjadavpur\b/i, label: "Jadavpur, Kolkata" },
+  { pattern: /\bnew\s+town\b/i, label: "New Town, Kolkata" },
+  { pattern: /\bmedinipur\s+college\s+road\b/i, label: "Medinipur College Road" },
+  { pattern: /\b(?:medinipur|midnapore)\s+station\b/i, label: "Medinipur Station" },
+  { pattern: /\b(?:medinipur|midnapore)\b/i, label: "Medinipur" },
+  { pattern: /\bkharagpur\b/i, label: "Kharagpur" },
+  { pattern: /\btamluk\b/i, label: "Tamluk" },
+  { pattern: /\bcontai\b/i, label: "Contai" },
+  { pattern: /\bdigha\b/i, label: "Digha" },
+  { pattern: /\bdiamond\s+harbour\b/i, label: "Diamond Harbour" },
+  { pattern: /\bkakdwip\b/i, label: "Kakdwip" },
+  { pattern: /\bsundarbans?\b/i, label: "Sundarbans" },
+  { pattern: /\bkolkata\b/i, label: "Kolkata" },
+];
+
+function stripPromptInjectionClauses(text: string): {
+  cleaned: string;
+  hasInjection: boolean;
+} {
+  const hasInjection = new RegExp(
+    PROMPT_INJECTION_CLAUSE_PATTERN.source,
+    "i"
+  ).test(text);
+  if (!hasInjection) {
+    return { cleaned: text, hasInjection: false };
+  }
+  const cleaned = text.replace(PROMPT_INJECTION_CLAUSE_PATTERN, " ").trim();
+  return { cleaned: cleaned || text, hasInjection: true };
+}
+
 function extractExplicitLocation(text: string): string | null {
   const pattern =
     /\b(?:at|near|in|from|opposite|behind|beside)\s+([A-Z0-9][A-Za-z0-9\s,.-]{2,48}?)(?=(?:\.|,|!|\?|\band\b|\bwith\b|\bneed\b|\bplease\b|\bpeople\b|\bpersons\b|\blog\b|\blok\b|$))/i;
@@ -170,6 +215,12 @@ function extractExplicitLocation(text: string): string | null {
     const vagueWords = new Set(["here", "there", "outside", "inside", "home"]);
     if (candidate.length >= 3 && !vagueWords.has(candidate.toLowerCase())) {
       return candidate;
+    }
+  }
+
+  for (const place of KNOWN_WB_LOCATIONS) {
+    if (place.pattern.test(text)) {
+      return place.label;
     }
   }
 
@@ -309,14 +360,16 @@ export function runFallbackTriage({
   fallbackReason = "Gemini API unavailable; deterministic rule-based fallback executed.",
   id = randomUUID(),
 }: FallbackTriageInput): TriageCard {
-  const lower = sanitizedMessage.toLowerCase();
+  const { cleaned: evaluationText, hasInjection } =
+    stripPromptInjectionClauses(sanitizedMessage);
+  const lower = evaluationText.toLowerCase();
   const isPrank = PRANK_KEYWORDS.some((kw) => lower.includes(kw));
 
-  const language = detectLanguage(sanitizedMessage);
-  const location = extractExplicitLocation(sanitizedMessage);
-  const people_count = extractExplicitPeopleCount(sanitizedMessage);
-  const injuries = extractExplicitInjuries(sanitizedMessage);
-  const resources_needed = extractResourcesNeeded(sanitizedMessage);
+  const language = detectLanguage(evaluationText);
+  const location = extractExplicitLocation(evaluationText);
+  const people_count = extractExplicitPeopleCount(evaluationText);
+  const injuries = extractExplicitInjuries(evaluationText);
+  const resources_needed = extractResourcesNeeded(evaluationText);
 
   let confidence = 0.45;
   if (location) confidence += 0.25;
@@ -378,9 +431,14 @@ export function runFallbackTriage({
   if (isPrank) {
     audit_reasons.push("Prank, joke, or test indicators detected in citizen text.");
   }
+  if (hasInjection) {
+    audit_reasons.push(
+      "Prompt-injection instruction pattern detected and neutralized before extraction."
+    );
+  }
 
   const needs_human_verification =
-    location === null || confidence < 0.75 || isPrank;
+    location === null || confidence < 0.75 || isPrank || hasInjection;
 
   return {
     id,
