@@ -8,6 +8,13 @@ import type { ExistingIncidentSummary, TriageCard } from "@/agents/types";
 import { runFallbackTriage } from "@/lib/fallback";
 import { maskPii, stripHtmlTags, wrapCitizenInput } from "@/lib/sanitizer";
 
+/** Maximum allowed raw JSON request body size in bytes (64 KiB). */
+export const MAX_TRIAGE_BODY_BYTES = 64 * 1024;
+/** Maximum allowed number of messages in a single batch request. */
+export const MAX_TRIAGE_BATCH_SIZE = 25;
+/** Maximum allowed character length per individual citizen message. */
+export const MAX_MESSAGE_CHARS = 4000;
+
 interface TriageRequestBody {
   message?: unknown;
   messages?: unknown;
@@ -62,13 +69,60 @@ function updateRollingIncidents(
   incidents.push(toIncidentSummary(card));
 }
 
+/**
+ * Handles `POST /api/triage` requests by enforcing payload size limits,
+ * sanitizing citizen reports at the API boundary, and executing the 5-agent
+ * Gemini triage pipeline with deterministic fallback on unavailability.
+ *
+ * @param request - Incoming HTTP Request containing `message` or `messages` and optional `existingIncidents`.
+ * @returns JSON response with triaged `cards` and pipeline `meta` telemetry.
+ */
 export async function POST(request: Request): Promise<NextResponse> {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declaredLength = Number.parseInt(contentLengthHeader, 10);
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_TRIAGE_BODY_BYTES) {
+      return NextResponse.json(
+        {
+          error: `Request body exceeds ${MAX_TRIAGE_BODY_BYTES} byte limit.`,
+        },
+        { status: 413 }
+      );
+    }
+  }
+
+  let rawText: string;
+  try {
+    rawText = await request.text();
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to read request body." },
+      { status: 400 }
+    );
+  }
+
+  if (new TextEncoder().encode(rawText).byteLength > MAX_TRIAGE_BODY_BYTES) {
+    return NextResponse.json(
+      {
+        error: `Request body exceeds ${MAX_TRIAGE_BODY_BYTES} byte limit.`,
+      },
+      { status: 413 }
+    );
+  }
+
   let body: TriageRequestBody;
   try {
-    body = (await request.json()) as TriageRequestBody;
+    body = JSON.parse(rawText) as TriageRequestBody;
   } catch {
     return NextResponse.json(
       { error: "Invalid JSON request body." },
+      { status: 400 }
+    );
+  }
+
+  if (typeof body !== "object" || body === null) {
+    return NextResponse.json(
+      { error: "Request body must be a JSON object." },
       { status: 400 }
     );
   }
@@ -84,13 +138,44 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
+  if (rawMessages.length > MAX_TRIAGE_BATCH_SIZE) {
+    return NextResponse.json(
+      {
+        error: `Batch size exceeds maximum of ${MAX_TRIAGE_BATCH_SIZE} messages.`,
+      },
+      { status: 413 }
+    );
+  }
+
+  if (rawMessages.some((msg) => msg.length > MAX_MESSAGE_CHARS)) {
+    return NextResponse.json(
+      {
+        error: `Individual message exceeds ${MAX_MESSAGE_CHARS} character limit.`,
+      },
+      { status: 413 }
+    );
+  }
+
+  const sanitizedMessages = rawMessages
+    .map((rawMessage) => maskPii(stripHtmlTags(rawMessage)))
+    .filter((msg) => msg.length > 0);
+
+  if (sanitizedMessages.length === 0) {
+    return NextResponse.json(
+      {
+        error:
+          "Message content is empty after XSS and HTML sanitization.",
+      },
+      { status: 400 }
+    );
+  }
+
   const rollingIncidents = parseExistingIncidents(body.existingIncidents).map(
     (item) => ({ ...item })
   );
   const cards: TriageCard[] = [];
 
-  for (const rawMessage of rawMessages) {
-    const sanitizedMessage = maskPii(stripHtmlTags(rawMessage));
+  for (const sanitizedMessage of sanitizedMessages) {
     const wrappedMessage = wrapCitizenInput(sanitizedMessage);
 
     let card: TriageCard;

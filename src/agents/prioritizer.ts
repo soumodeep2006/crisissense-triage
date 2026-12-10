@@ -39,6 +39,10 @@ const VALID_PRIORITIES = new Set<PriorityLevel>([
 
 /**
  * Runs the Prioritizer agent to classify incident severity and explain the rationale.
+ *
+ * @param extracted - Structured facts produced by the Extractor agent.
+ * @param wrappedCitizenInput - Sanitized citizen message wrapped in `<citizen_input>` tags.
+ * @returns {@link PrioritizedResult} with severity tier and fact-grounded rationale.
  */
 export async function runPrioritizer(
   extracted: ExtractedReport,

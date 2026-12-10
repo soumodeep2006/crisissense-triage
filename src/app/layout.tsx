@@ -18,6 +18,13 @@ export const metadata: Metadata = {
     "AI-assisted emergency triage decision-support command center prototype.",
 };
 
+/**
+ * Root Next.js App Router layout rendering global fonts, persistent safety disclaimer banner,
+ * and application children.
+ *
+ * @param props - Standard Next.js `LayoutProps<"/">` containing `children`.
+ * @returns HTML document shell with prototype disclaimer banner.
+ */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html

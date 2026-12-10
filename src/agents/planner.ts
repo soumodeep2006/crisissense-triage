@@ -39,6 +39,10 @@ CRITICAL SAFETY RULE:
 
 /**
  * Runs the Planner agent to produce prioritized, advisory-only resource recommendations.
+ *
+ * @param extracted - Structured facts extracted from the citizen report.
+ * @param prioritized - Severity tier and rationale from the Prioritizer agent.
+ * @returns {@link PlannerResult} with ordered advisory resources and non-dispatch disclaimer.
  */
 export async function runPlanner(
   extracted: ExtractedReport,

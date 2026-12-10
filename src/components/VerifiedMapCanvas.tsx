@@ -103,6 +103,13 @@ function TacticalMapController({ pins }: { pins: MappedPin[] }) {
   return null;
 }
 
+/**
+ * Client-only Leaflet map canvas rendering dark-styled OpenStreetMap tiles
+ * and glowing priority markers for operator-confirmed incidents.
+ *
+ * @param props - Map center coordinates and resolved {@link MappedPin} list.
+ * @returns Interactive Leaflet `MapContainer` element.
+ */
 export default function VerifiedMapCanvas({
   center,
   pins,

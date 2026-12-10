@@ -80,6 +80,10 @@ function normalizeNullableString(value: string | null | undefined): string | nul
 
 /**
  * Runs the Extractor agent to parse explicit emergency facts from a wrapped citizen message.
+ * Normalizes blank or invalid values to `null` and clamps confidence to `[0, 1]`.
+ *
+ * @param wrappedCitizenInput - Sanitized citizen message wrapped in `<citizen_input>` tags.
+ * @returns Structured {@link ExtractedReport} containing only explicitly stated facts.
  */
 export async function runExtractor(
   wrappedCitizenInput: string

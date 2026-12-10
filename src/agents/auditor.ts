@@ -48,6 +48,13 @@ CRITICAL RULES:
 
 /**
  * Runs the Auditor agent and enforces deterministic verification thresholds in code.
+ * Flags `needs_human_verification: true` when location is missing, confidence is below `0.75`,
+ * or prank/contradiction signals are detected.
+ *
+ * @param wrappedCitizenInput - Sanitized citizen message wrapped in `<citizen_input>` tags.
+ * @param extracted - Structured facts from the Extractor agent.
+ * @param prioritized - Severity classification from the Prioritizer agent.
+ * @returns {@link AuditorResult} with verification flag, prank flag, and audit findings.
  */
 export async function runAuditor(
   wrappedCitizenInput: string,

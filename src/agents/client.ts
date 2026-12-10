@@ -10,6 +10,9 @@ let resolvedModel = GEMINI_MODEL;
 
 /**
  * Returns a configured Gemini client if `GEMINI_API_KEY` is present and valid.
+ *
+ * @returns Initialized `GoogleGenAI` client instance.
+ * @throws {Error} When `GEMINI_API_KEY` is missing or left as the placeholder value.
  */
 export function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -44,6 +47,11 @@ function isModelNotFoundError(error: unknown): boolean {
  * Executes a deterministic (temperature 0.1) structured JSON call against Gemini.
  * Uses `gemini-2.5-flash` first and transparently falls back to `gemini-3.5-flash-lite`
  * only if the API reports the model is retired for the caller's key.
+ *
+ * @template T - Expected parsed JSON output shape.
+ * @param options - System instruction, user prompt, and OpenAPI response schema.
+ * @returns Parsed structured JSON payload of type `T`.
+ * @throws {Error} When Gemini returns an empty response or an API error occurs.
  */
 export async function generateStructuredJson<T>({
   systemInstruction,

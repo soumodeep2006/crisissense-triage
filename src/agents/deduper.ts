@@ -44,7 +44,11 @@ interface RawDeduperResponse {
 
 /**
  * Runs the Deduper agent to merge duplicate incident reports.
- * Enforces in code that reports with null or empty locations are NEVER merged.
+ * Enforces in code that reports with `null` or empty locations are NEVER merged.
+ *
+ * @param extracted - Structured facts from the incoming report.
+ * @param existingIncidents - Active non-rejected incident summaries to compare against.
+ * @returns {@link DeduperResult} indicating whether the report was merged or kept unique.
  */
 export async function runDeduper(
   extracted: ExtractedReport,

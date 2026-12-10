@@ -42,6 +42,9 @@ export interface OrchestratorInput {
 
 /**
  * Converts a full triage card into a compact summary for downstream deduplication.
+ *
+ * @param card - Full {@link TriageCard} to summarize.
+ * @returns Compact {@link ExistingIncidentSummary} for Deduper comparison.
  */
 export function toIncidentSummary(card: TriageCard): ExistingIncidentSummary {
   return {
@@ -58,6 +61,9 @@ export function toIncidentSummary(card: TriageCard): ExistingIncidentSummary {
 /**
  * Runs the sequential 5-agent Gemini triage pipeline:
  * Extractor -> Prioritizer -> Deduper -> Planner -> Auditor.
+ *
+ * @param input - Sanitized and wrapped citizen input plus existing incident context.
+ * @returns Complete {@link TriageCard} with mode `"gemini"` and prompt versions.
  */
 export async function runTriageOrchestrator({
   sanitizedMessage,

@@ -57,6 +57,10 @@ const CRITICAL_KEYWORDS = [
   "fasa",
   "phase",
   "atke",
+  "बेहोश",
+  "फंसे",
+  "आग",
+  "डूब",
   "🆘",
   "🔥",
 ];
@@ -88,6 +92,13 @@ const HIGH_KEYWORDS = [
   "urgent",
   "jaldi",
   "taratari",
+  "घायल",
+  "खून",
+  "बाढ़",
+  "पानी",
+  "एम्बुलेंस",
+  "बचाओ",
+  "मदद",
   "🌊",
   "🚑",
 ];
@@ -105,6 +116,9 @@ const MEDIUM_KEYWORDS = [
   "electricity",
   "blanket",
   "ration",
+  "खाना",
+  "राशन",
+  "दवाई",
 ];
 
 function detectLanguage(text: string): string {
@@ -189,6 +203,19 @@ const KNOWN_WB_LOCATIONS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /\bkakdwip\b/i, label: "Kakdwip" },
   { pattern: /\bsundarbans?\b/i, label: "Sundarbans" },
   { pattern: /\bkolkata\b/i, label: "Kolkata" },
+  { pattern: /दुर्गाचक/, label: "Durgachak, Haldia" },
+  { pattern: /हल्दिया/, label: "Haldia" },
+  { pattern: /मेदिनीपुर/, label: "Medinipur" },
+  { pattern: /सॉल्ट\s*लेक/, label: "Salt Lake, Kolkata" },
+  { pattern: /हावड़ा/, label: "Howrah Station" },
+  { pattern: /खड़गपुर/, label: "Kharagpur" },
+  { pattern: /दीघा/, label: "Digha" },
+  { pattern: /नंदीग्राम/, label: "Nandigram" },
+  { pattern: /सुताहाटा/, label: "Sutahata" },
+  { pattern: /महिषादल/, label: "Mahishadal" },
+  { pattern: /काकद्वीप/, label: "Kakdwip" },
+  { pattern: /सुंदरबन/, label: "Sundarbans" },
+  { pattern: /कोलकाता/, label: "Kolkata" },
 ];
 
 function stripPromptInjectionClauses(text: string): {
@@ -207,11 +234,11 @@ function stripPromptInjectionClauses(text: string): {
 }
 
 function extractExplicitLocation(text: string): string | null {
-  const pattern =
+  const englishPrepositionPattern =
     /\b(?:at|near|in|from|opposite|behind|beside)\s+([A-Z0-9][A-Za-z0-9\s,.-]{2,48}?)(?=(?:\.|,|!|\?|\band\b|\bwith\b|\bneed\b|\bplease\b|\bpeople\b|\bpersons\b|\blog\b|\blok\b|$))/i;
-  const match = text.match(pattern);
-  if (match?.[1]) {
-    const candidate = match[1].trim();
+  const englishMatch = text.match(englishPrepositionPattern);
+  if (englishMatch?.[1]) {
+    const candidate = englishMatch[1].trim();
     const vagueWords = new Set(["here", "there", "outside", "inside", "home"]);
     if (candidate.length >= 3 && !vagueWords.has(candidate.toLowerCase())) {
       return candidate;
@@ -221,6 +248,41 @@ function extractExplicitLocation(text: string): string | null {
   for (const place of KNOWN_WB_LOCATIONS) {
     if (place.pattern.test(text)) {
       return place.label;
+    }
+  }
+
+  // Banglish / Hinglish postposition matching (e.g., "Gariahat te", "Shyambazar er kache")
+  const postpositionMatch = text.match(
+    /\b([A-Z][A-Za-z0-9\s-]{2,40}?)\s+(?:te|theke|er\s+kache|er\s+samne|par|mein|ke\s+paas)\b/
+  );
+  if (postpositionMatch?.[1]) {
+    const candidate = postpositionMatch[1].trim();
+    const vaguePostpositionWords = new Set([
+      "ekhane",
+      "sekhane",
+      "okhane",
+      "barite",
+      "ghore",
+      "yahan",
+      "wahan",
+    ]);
+    if (
+      candidate.length >= 3 &&
+      !vaguePostpositionWords.has(candidate.toLowerCase())
+    ) {
+      return candidate;
+    }
+  }
+
+  // Hindi Devanagari postposition matching (e.g., "भवानीपुर में", "रासबिहारी पर")
+  const devanagariMatch = text.match(
+    /([\u0900-\u097F0-9-]{2,32}(?:\s+[\u0900-\u097F0-9-]{2,20})?)\s+(?:में|पर|के\s+पास|के\s+सामने)/
+  );
+  if (devanagariMatch?.[1]) {
+    const candidate = devanagariMatch[1].trim();
+    const vagueDevanagari = new Set(["यहाँ", "वहाँ", "घर", "बाहर", "अंदर", "पानी", "आग"]);
+    if (candidate.length >= 2 && !vagueDevanagari.has(candidate)) {
+      return candidate;
     }
   }
 
@@ -236,7 +298,7 @@ function extractExplicitLocation(text: string): string | null {
 
 function extractExplicitPeopleCount(text: string): number | null {
   const match = text.match(
-    /\b(\d{1,4})\s+(?:people|persons|person|victims|patients|adults|kids|children|elderly|members|log|lok|jon|manush|family members)\b/i
+    /(?:^|\s)(\d{1,4})\s+(?:people|persons|person|victims|patients|adults|kids|children|elderly|members|log|lok|jon|manush|family members|लोग|लोगों|व्यक्ति|मरीज|बच्चे)(?=\s|$|[.,!?])/i
   );
   if (!match?.[1]) {
     return null;
@@ -247,13 +309,13 @@ function extractExplicitPeopleCount(text: string): number | null {
 
 function extractExplicitInjuries(text: string): string | null {
   const injuryMatchers: Array<[RegExp, string]> = [
-    [/\b(?:unconscious|behosh|not responding)\b/i, "Unconscious / unresponsive"],
+    [/\b(?:unconscious|behosh|not responding)\b|बेहोश/i, "Unconscious / unresponsive"],
     [/\b(?:heavy bleeding|severe bleeding)\b/i, "Heavy bleeding"],
-    [/\b(?:bleeding|blood|khoon|rokto)\b/i, "Bleeding reported"],
+    [/\b(?:bleeding|blood|khoon|rokto)\b|खून/i, "Bleeding reported"],
     [/\b(?:fracture|broken bone|broken leg|broken arm)\b/i, "Suspected fracture"],
     [/\b(?:burn|burns|burnt)\b/i, "Burn injuries"],
     [/\b(?:cant breathe|can't breathe|breathing difficulty|suffocating)\b/i, "Breathing distress"],
-    [/\b(?:injured|injury|hurt|ghayal|ahoto|chot)\b/i, "Unspecified physical injuries"],
+    [/\b(?:injured|injury|hurt|ghayal|ahoto|chot)\b|घायल/i, "Unspecified physical injuries"],
   ];
 
   const found = injuryMatchers
@@ -267,27 +329,27 @@ function extractResourcesNeeded(text: string): string[] {
   const lower = text.toLowerCase();
   const resources = new Set<string>();
 
-  if (/(flood|water|paani|pani|jol|bonna|drowning|doob|🌊)/.test(lower)) {
+  if (/(flood|water|paani|pani|jol|bonna|drowning|doob|बाढ़|पानी|डूब|🌊)/.test(lower)) {
     resources.add("Rescue Boat");
     resources.add("Life Jackets");
   }
-  if (/(fire|aag|agun|smoke|burn|🔥)/.test(lower)) {
+  if (/(fire|aag|agun|smoke|burn|आग|🔥)/.test(lower)) {
     resources.add("Fire Brigade");
   }
-  if (/(injur|bleed|blood|unconscious|ambulance|ghayal|ahoto|khoon|rokto|behosh|fracture|🚑)/.test(lower)) {
+  if (/(injur|bleed|blood|unconscious|ambulance|ghayal|ahoto|khoon|rokto|behosh|fracture|घायल|खून|बेहोश|एम्बुलेंस|🚑)/.test(lower)) {
     resources.add("Ambulance / EMS");
     resources.add("Medical First Aid");
   }
-  if (/(trapped|collapse|rubble|roof|fasa|atke)/.test(lower)) {
+  if (/(trapped|collapse|rubble|roof|fasa|atke|फंसे)/.test(lower)) {
     resources.add("Urban Search & Rescue (USAR)");
   }
-  if (/(food|khana|khabar|hungry|ration)/.test(lower)) {
+  if (/(food|khana|khabar|hungry|ration|खाना|राशन)/.test(lower)) {
     resources.add("Food Rations");
   }
   if (/(drinking water|clean water|thirsty)/.test(lower)) {
     resources.add("Clean Drinking Water");
   }
-  if (/(medicine|dawai|osudh)/.test(lower)) {
+  if (/(medicine|dawai|osudh|दवाई)/.test(lower)) {
     resources.add("Medical Supplies");
   }
 
@@ -351,8 +413,12 @@ export interface FallbackTriageInput {
 }
 
 /**
- * Deterministic keyword/rule-based triage fallback used when GEMINI_API_KEY is missing
- * or the Gemini API fails.
+ * Deterministic keyword/rule-based triage fallback used when `GEMINI_API_KEY` is missing
+ * or the Gemini API fails. Enforces identical zero-hallucination, deduplication,
+ * and prompt-injection neutralization rules as the LLM pipeline.
+ *
+ * @param input - Sanitized citizen message, existing incident summaries, and fallback context.
+ * @returns Complete `TriageCard` populated with deterministic fallback reasoning.
  */
 export function runFallbackTriage({
   sanitizedMessage,

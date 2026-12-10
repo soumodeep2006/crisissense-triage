@@ -7,6 +7,8 @@
 
 **CrisisSense** is a multi-agent AI emergency triage command console designed for West Bengal State Emergency Operations Center (SEOC-WB) workflows. It converts noisy, code-mixed citizen distress messages (**English**, **Banglish / Bengali**, and **Hindi / Hinglish** with typos and emojis) into verified, prioritized triage cards, an inspectable 5-agent audit trace, and a human-gated tactical incident map.
 
+> See [ARCHITECTURE.md](./ARCHITECTURE.md) for detailed data schemas, pipeline flow, deterministic fallback rules, and the human-in-the-loop safety model.
+
 ---
 
 ## Approach & 5-Agent Logic (`Extractor -> Prioritizer -> Deduper -> Planner -> Auditor`)
