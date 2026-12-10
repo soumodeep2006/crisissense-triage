@@ -1,5 +1,10 @@
 # CrisisSense: AI Emergency Triage Command Center
 
+[![CI](https://github.com/soumodeep2006/crisissense-triage/actions/workflows/ci.yml/badge.svg)](https://github.com/soumodeep2006/crisissense-triage/actions/workflows/ci.yml)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16.5-black?logo=next.js)](https://nextjs.org/)
+[![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vitest](https://img.shields.io/badge/Vitest-28%20Tests-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
+
 - **Live Demo URL:** https://crisissense-triage.vercel.app
 - **Chosen Vertical:** **CrisisSense (AI Emergency Triage & Disaster Response)**
 
@@ -25,12 +30,12 @@ Every incoming message passes through a deterministic sanitization barrier (`src
 
 ## How the Solution Works
 
-1. **Multilingual Distress Intake & Stream Simulation**: Operators can submit single reports, paste newline-separated bulk messages, dictate via Web Speech API (`en-IN`, `bn-IN`, `hi-IN`), populate quick Banglish/Hindi/English samples, or click **Simulate Night (12)** to replay a realistic 12-message West Bengal flood/fire/cyclone stream. The entire UI switches live across **EN / বাংলা / हिन्दी** (`src/lib/i18n.ts`).
-2. **Tactical Triage Queue & 5-Agent Trace (`src/components/PriorityQueue.tsx`)**: Cards sort by severity (`Critical` first), display a visual confidence bar, PII masking status, and an expandable **Inspect 5-Agent Trace (v1.0)** drawer showing each agent's prompt version and reasoning. Operators can **Approve Suggestion** (advisory-only), **Confirm**, **Edit**, or **Reject** cards.
-3. **Human-in-the-Loop Tactical Map (`src/components/VerifiedMap.tsx`, `VerifiedMapCanvas.tsx`)**: Uses free OpenStreetMap tiles styled with a dark radar CSS filter and custom glowing markers (`#EF4444` pulsing red for Critical, `#F97316` amber for High, `#3B82F6` blue for Medium/Low). **Safety gate:** pins are plotted **only** when a card has both an explicit operator confirmation (`operator_status === "confirmed"`) and a valid resolved West Bengal coordinate.
-4. **Confirmed-Only SITREP Export (`src/app/page.tsx`)**: **Export SITREP** copies to clipboard and downloads a formatted Situation Report containing only operator-confirmed incidents.
+1. **Multilingual Distress Intake & Stream Simulation (`src/components/IntakeComposer.tsx`, `src/components/CommandHeader.tsx`)**: Operators can submit single reports, paste newline-separated bulk messages, dictate via Web Speech API (`en-IN`, `bn-IN`, `hi-IN`), populate quick Banglish/Hindi/English samples, or click **Simulate Night (12)** to replay a realistic 12-message West Bengal flood/fire/cyclone stream. The entire UI switches live across **EN / বাংলা / हिन्दी** (`src/lib/i18n.ts`).
+2. **Tactical Triage Queue & 5-Agent Trace (`src/components/PriorityQueue.tsx`, `TriageFeedCard.tsx`, `AgentTraceDrawer.tsx`)**: Cards sort by severity (`Critical` first), display a visual confidence bar, PII masking status, and an expandable **Inspect 5-Agent Trace (v1.0)** drawer showing each agent's prompt version and reasoning. Operators can **Approve Suggestion** (advisory-only), **Confirm**, **Edit**, or **Reject** cards.
+3. **Human-in-the-Loop Tactical Map (`src/components/TacticalRadarMap.tsx`, `VerifiedMapCanvas.tsx`)**: Uses free OpenStreetMap tiles styled with a dark radar CSS filter and custom glowing markers (`#EF4444` pulsing red for Critical, `#F97316` amber for High, `#3B82F6` blue for Medium/Low). **Safety gate:** pins are plotted **only** when a card has both an explicit operator confirmation (`operator_status === "confirmed"`) and a valid resolved West Bengal coordinate.
+4. **Confirmed-Only SITREP Export (`src/lib/sitrep.ts`)**: **Export SITREP** copies to clipboard and downloads a formatted Situation Report containing only operator-confirmed incidents.
 5. **Deterministic Offline Fallback (`src/lib/fallback.ts`)**: If `GEMINI_API_KEY` is missing or the Gemini API rate-limits/fails, `/api/triage` automatically executes deterministic multilingual keyword/regex triage with prompt-injection neutralization and identical zero-hallucination and deduper rules.
-6. **Trust & Ground-Truth Evaluation Panel (`src/components/TrustPanel.tsx`)**: Evaluates the live pipeline against 10 labelled multilingual & adversarial test cases (`src/lib/mockStream.ts`), reporting **Pipeline Accuracy %** and **Hallucination Rate %** in real time.
+6. **Trust & Ground-Truth Evaluation Panel (`src/components/TrustEvalModal.tsx`)**: Evaluates the live pipeline against 10 labelled multilingual & adversarial test cases (`src/lib/mockStream.ts`), reporting **Pipeline Accuracy %** and **Hallucination Rate %** in real time.
 
 ---
 

@@ -69,6 +69,125 @@ function updateRollingIncidents(
   incidents.push(toIncidentSummary(card));
 }
 
+type ParsedTriagePayload =
+  | {
+      ok: true;
+      sanitizedMessages: string[];
+      existingIncidents: ExistingIncidentSummary[];
+    }
+  | { ok: false; response: NextResponse };
+
+async function validateAndSanitizeRequest(
+  request: Request
+): Promise<ParsedTriagePayload> {
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declaredLength = Number.parseInt(contentLengthHeader, 10);
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_TRIAGE_BODY_BYTES) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: `Request body exceeds ${MAX_TRIAGE_BODY_BYTES} byte limit.` },
+          { status: 413 }
+        ),
+      };
+    }
+  }
+
+  let rawText: string;
+  try {
+    rawText = await request.text();
+  } catch {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Unable to read request body." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  if (new TextEncoder().encode(rawText).byteLength > MAX_TRIAGE_BODY_BYTES) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: `Request body exceeds ${MAX_TRIAGE_BODY_BYTES} byte limit.` },
+        { status: 413 }
+      ),
+    };
+  }
+
+  let body: TriageRequestBody;
+  try {
+    body = JSON.parse(rawText) as TriageRequestBody;
+  } catch {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  const rawMessages =
+    typeof body === "object" && body !== null ? parseRawMessages(body) : null;
+  if (!rawMessages) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error:
+            "Request must provide a non-empty `message` string or `messages` string array.",
+        },
+        { status: 400 }
+      ),
+    };
+  }
+
+  if (rawMessages.length > MAX_TRIAGE_BATCH_SIZE) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: `Batch size exceeds maximum of ${MAX_TRIAGE_BATCH_SIZE} messages.` },
+        { status: 413 }
+      ),
+    };
+  }
+
+  if (rawMessages.some((msg) => msg.length > MAX_MESSAGE_CHARS)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: `Individual message exceeds ${MAX_MESSAGE_CHARS} character limit.` },
+        { status: 413 }
+      ),
+    };
+  }
+
+  const sanitizedMessages = rawMessages
+    .map((msg) => maskPii(stripHtmlTags(msg)))
+    .filter((msg) => msg.length > 0);
+
+  if (sanitizedMessages.length === 0) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Message content is empty after XSS and HTML sanitization." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  return {
+    ok: true,
+    sanitizedMessages,
+    existingIncidents: parseExistingIncidents(body.existingIncidents).map(
+      (item) => ({ ...item })
+    ),
+  };
+}
+
 /**
  * Handles `POST /api/triage` requests by enforcing payload size limits,
  * sanitizing citizen reports at the API boundary, and executing the 5-agent
@@ -78,101 +197,12 @@ function updateRollingIncidents(
  * @returns JSON response with triaged `cards` and pipeline `meta` telemetry.
  */
 export async function POST(request: Request): Promise<NextResponse> {
-  const contentLengthHeader = request.headers.get("content-length");
-  if (contentLengthHeader) {
-    const declaredLength = Number.parseInt(contentLengthHeader, 10);
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_TRIAGE_BODY_BYTES) {
-      return NextResponse.json(
-        {
-          error: `Request body exceeds ${MAX_TRIAGE_BODY_BYTES} byte limit.`,
-        },
-        { status: 413 }
-      );
-    }
+  const parsed = await validateAndSanitizeRequest(request);
+  if (!parsed.ok) {
+    return parsed.response;
   }
 
-  let rawText: string;
-  try {
-    rawText = await request.text();
-  } catch {
-    return NextResponse.json(
-      { error: "Unable to read request body." },
-      { status: 400 }
-    );
-  }
-
-  if (new TextEncoder().encode(rawText).byteLength > MAX_TRIAGE_BODY_BYTES) {
-    return NextResponse.json(
-      {
-        error: `Request body exceeds ${MAX_TRIAGE_BODY_BYTES} byte limit.`,
-      },
-      { status: 413 }
-    );
-  }
-
-  let body: TriageRequestBody;
-  try {
-    body = JSON.parse(rawText) as TriageRequestBody;
-  } catch {
-    return NextResponse.json(
-      { error: "Invalid JSON request body." },
-      { status: 400 }
-    );
-  }
-
-  if (typeof body !== "object" || body === null) {
-    return NextResponse.json(
-      { error: "Request body must be a JSON object." },
-      { status: 400 }
-    );
-  }
-
-  const rawMessages = parseRawMessages(body);
-  if (!rawMessages) {
-    return NextResponse.json(
-      {
-        error:
-          "Request must provide a non-empty `message` string or `messages` string array.",
-      },
-      { status: 400 }
-    );
-  }
-
-  if (rawMessages.length > MAX_TRIAGE_BATCH_SIZE) {
-    return NextResponse.json(
-      {
-        error: `Batch size exceeds maximum of ${MAX_TRIAGE_BATCH_SIZE} messages.`,
-      },
-      { status: 413 }
-    );
-  }
-
-  if (rawMessages.some((msg) => msg.length > MAX_MESSAGE_CHARS)) {
-    return NextResponse.json(
-      {
-        error: `Individual message exceeds ${MAX_MESSAGE_CHARS} character limit.`,
-      },
-      { status: 413 }
-    );
-  }
-
-  const sanitizedMessages = rawMessages
-    .map((rawMessage) => maskPii(stripHtmlTags(rawMessage)))
-    .filter((msg) => msg.length > 0);
-
-  if (sanitizedMessages.length === 0) {
-    return NextResponse.json(
-      {
-        error:
-          "Message content is empty after XSS and HTML sanitization.",
-      },
-      { status: 400 }
-    );
-  }
-
-  const rollingIncidents = parseExistingIncidents(body.existingIncidents).map(
-    (item) => ({ ...item })
-  );
+  const { sanitizedMessages, existingIncidents: rollingIncidents } = parsed;
   const cards: TriageCard[] = [];
 
   for (const sanitizedMessage of sanitizedMessages) {
